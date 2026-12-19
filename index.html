@@ -27,6 +27,8 @@ body { display:flex; flex-direction:column; height:100vh; }
 .vstatus { position:absolute; left:12px; bottom:12px; max-width:calc(100% - 24px); padding:7px 12px; background:rgba(13,20,27,.9); border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:12.5px; font-variant-numeric:tabular-nums; pointer-events:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .vpin { position:absolute; top:12px; left:50%; transform:translateX(-50%); min-width:200px; max-width:min(92vw, 440px); padding:9px 18px 11px; text-align:center; background:rgba(13,20,27,.96); border:1px solid var(--accent); border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.5); pointer-events:none; }
 .vpin[hidden] { display:none; }
+.vpin.outside { border-color:#ff5d55; }
+.vpin.outside .vpin-kind { color:#ff5d55; }
 .vpin-kind { font-size:11.5px; color:var(--accent); font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
 .vpin-name { font-size:17px; font-weight:700; margin-top:2px; overflow-wrap:anywhere; }
 .vpin-name:empty { display:none; }
@@ -816,9 +818,7 @@ function vHoverStatus(t) {
     let s = `${o.name || label} · ${label} · X: ${xy.x} Y: ${xy.y}`;
     if (o.kind === 'hq') {
       const h = hiveStatus(vState, o);
-      if (h.count === 0) s += ' · Outside the hive';
-      else if (h.count === h.total) s += ' · Inside the hive';
-      else s += ` · On top of territory (${h.count} of 4 tiles)`;
+      s += h.count === 0 ? ' · Outside hive' : ' · Inside hive';
     }
     return s;
   }
@@ -831,10 +831,12 @@ function vHoverStatus(t) {
   return `X: ${xy.x} Y: ${xy.y} · row ${t.r + 1} col ${t.c + 1}${tags.length ? ' · ' + tags.join(' · ') : ''}`;
 }
 
-function vShowCard(kind, name, xy) {
+function vShowCard(kind, name, xy, outside = false) {
   vCardKind.textContent = kind;
   vCardName.textContent = name;
   vCardCoord.textContent = `X: ${xy.x}  Y: ${xy.y}`;
+  // An HQ outside the hive shows its top line and the card outline in red.
+  vCard.classList.toggle('outside', outside);
   vCard.hidden = false;
 }
 
@@ -849,14 +851,14 @@ function vPinObject(o, zoomIn) {
   const xy = cellXY(vState, o.r, o.c);
   const label = KIND_INFO[o.kind].label;
   let kind = label;
+  let outside = false;
   if (o.kind === 'hq') {
-    const h = hiveStatus(vState, o);
-    const where = h.count === 0 ? 'Outside the hive' : h.count === h.total ? 'Inside the hive' : 'On top of territory';
-    kind = `HQ · ${where}`;
+    outside = hiveStatus(vState, o).count === 0;
+    kind = outside ? 'HQ · Outside hive' : 'HQ · Inside hive';
   }
   vPinId = o.id;
   vPinTile = null;
-  vShowCard(kind, o.name || label, xy);
+  vShowCard(kind, o.name || label, xy, outside);
   if (zoomIn) {
     if (vView.zoom < 1.05) vView.zoom = 1.05;
     const d = objectDiamond(o);
